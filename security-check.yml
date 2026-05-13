@@ -1,0 +1,54 @@
+---
+- name: Security Compliance Check
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  tasks:
+
+    - name: Check OS and kernel version
+      debug:
+        msg: "{{ inventory_hostname }}: {{ ansible_distribution }} {{ ansible_distribution_version }} | Kernel {{ ansible_kernel }}"
+
+    - name: Ensure UFW is installed
+      apt:
+        name: ufw
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Check UFW status
+      command: ufw status
+      register: ufw_status
+      changed_when: false
+
+    - name: Display UFW status
+      debug:
+        msg: "{{ inventory_hostname }} UFW: {{ ufw_status.stdout_lines[0] }}"
+
+    - name: Check for unattended-upgrades
+      command: dpkg -l unattended-upgrades
+      register: unattended
+      changed_when: false
+      failed_when: false
+
+    - name: Display unattended-upgrades status
+      debug:
+        msg: "{{ inventory_hostname }} auto-updates: {{ 'INSTALLED' if unattended.rc == 0 else 'NOT INSTALLED' }}"
+
+    - name: Check SSH root login disabled
+      shell: grep -E "^PermitRootLogin" /etc/ssh/sshd_config || echo "PermitRootLogin not set"
+      register: ssh_root
+      changed_when: false
+
+    - name: Display SSH root login status
+      debug:
+        msg: "{{ inventory_hostname }} SSH root: {{ ssh_root.stdout }}"
+
+    - name: Check password authentication
+      shell: grep -E "^PasswordAuthentication" /etc/ssh/sshd_config || echo "PasswordAuthentication not set"
+      register: ssh_pass
+      changed_when: false
+
+    - name: Display password auth status
+      debug:
+        msg: "{{ inventory_hostname }} SSH password auth: {{ ssh_pass.stdout }}"
